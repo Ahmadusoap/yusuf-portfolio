@@ -86,7 +86,7 @@ export function TelemetryBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 h-[54px] w-full bg-[var(--bg)]/95 backdrop-blur-[2px]">
+    <header className="sticky top-0 z-40 h-[54px] w-full bg-[var(--bg)]/95 backdrop-blur-[2px]">
       <div className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Left: Warm Human Name + Local Kuala Lumpur Time */}
         <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">

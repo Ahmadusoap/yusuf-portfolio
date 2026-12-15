@@ -21,23 +21,26 @@ export function ProjectDrawer({
   onSelectProject,
   reducedMotion,
 }: ProjectDrawerProps) {
-  const { setLocked } = useSmoothScroll();
+  const { lockScroll, unlockScroll } = useSmoothScroll();
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const dragRef = useRef({ active: false, startX: 0, startTime: 0, deltaX: 0 });
 
+  const isOpen = Boolean(project);
+
   useEffect(() => {
-    if (project) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
-      setLocked(true);
-      requestAnimationFrame(() => closeBtnRef.current?.focus());
-    } else {
-      setLocked(false);
+    if (!isOpen) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    lockScroll();
+    requestAnimationFrame(() => closeBtnRef.current?.focus());
+
+    return () => {
+      unlockScroll();
       previousFocusRef.current?.focus?.();
-    }
-  }, [project, setLocked]);
+    };
+  }, [isOpen, lockScroll, unlockScroll]);
 
   useEffect(() => {
     if (!project) return;
@@ -58,6 +61,7 @@ export function ProjectDrawer({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (reducedMotion || dragRef.current.active) return;
+    if (e.target instanceof Element && e.target.closest('button, a')) return;
     dragRef.current = { active: true, startX: e.clientX, startTime: Date.now(), deltaX: 0 };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -98,7 +102,7 @@ export function ProjectDrawer({
     <AnimatePresence>
       {project && (
         <div
-          className="fixed inset-0 z-50 flex justify-end"
+          className="fixed inset-0 z-[90] flex justify-end"
           role="dialog"
           aria-modal="true"
           aria-labelledby="drawer-project-title"
@@ -159,16 +163,22 @@ export function ProjectDrawer({
               <button
                 ref={closeBtnRef}
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={onClose}
-                aria-label="Close case study drawer"
-                className="pressable inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink)] hover:bg-[var(--surface-hover)]"
+                aria-label="Close project details"
+                className="pressable inline-flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink)] hover:bg-[var(--surface-hover)]"
               >
                 <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
               </button>
             </div>
 
             {/* Scrollable Case Study Content */}
-            <div className="flex-1 overflow-y-auto px-5 py-7 sm:px-7">
+            <div
+              data-lenis-prevent
+              data-lenis-prevent-wheel
+              data-lenis-prevent-touch
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-7 sm:px-7"
+            >
               <p className="font-tech m-0 mb-2 text-[var(--ink-secondary)]">{project.category}</p>
               <h3
                 id="drawer-project-title"
@@ -257,6 +267,7 @@ export function ProjectDrawer({
               <div className="grid shrink-0 grid-cols-2 border-t border-[var(--border)] bg-[var(--bg)]">
                 <button
                   type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onSelectProject(prevProject)}
                   className="pressable flex min-h-[54px] cursor-pointer items-center gap-2 border-0 bg-transparent px-4 text-left text-[var(--ink)] hover:bg-[var(--surface-hover)] sm:px-6"
                 >
@@ -273,6 +284,7 @@ export function ProjectDrawer({
 
                 <button
                   type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onSelectProject(nextProject)}
                   className="pressable flex min-h-[54px] cursor-pointer items-center justify-end gap-2 border-0 bg-transparent px-4 text-right text-[var(--ink)] hover:bg-[var(--surface-hover)] sm:px-6"
                 >

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Check, Copy, Send } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Copy, Loader2, Send } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IDENTITY } from '../data/portfolio';
@@ -461,7 +461,7 @@ function SignaturePad({
 }
 
 export function ContactPostcard({ open, onClose, theme, reducedMotion }: ContactPostcardProps) {
-  const { setLocked } = useSmoothScroll();
+  const { lockScroll, unlockScroll } = useSmoothScroll();
   const backBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -471,9 +471,13 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [message, setMessage] = useState('');
+  const [botcheck, setBotcheck] = useState(false);
   const [signed, setSigned] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; message?: string }>({});
+  const [signatureResetKey, setSignatureResetKey] = useState(0);
+  const [errors, setErrors] = useState<{ name?: string; email?: string; message?: string }>({});
+  const [sending, setSending] = useState(false);
   const [dispatched, setDispatched] = useState(false);
+  const [fallbackError, setFallbackError] = useState<string | null>(null);
   const [directEmailCopied, setDirectEmailCopied] = useState(false);
 
   const todayFormatted = useMemo(() => {
@@ -485,15 +489,16 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
   }, []);
 
   useEffect(() => {
-    if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
-      setLocked(true);
-      requestAnimationFrame(() => backBtnRef.current?.focus());
-    } else {
-      setLocked(false);
+    if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    lockScroll();
+    requestAnimationFrame(() => backBtnRef.current?.focus());
+
+    return () => {
+      unlockScroll();
       previousFocusRef.current?.focus?.();
-    }
-  }, [open, setLocked]);
+    };
+  }, [lockScroll, open, unlockScroll]);
 
   useEffect(() => {
     if (!open) return;
@@ -532,34 +537,111 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
     )}`;
   };
 
-  const handleDispatch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const nextErrors: { email?: string; message?: string } = {};
+  const resetPostcard = () => {
+    setSenderName('');
+    setSenderEmail('');
+    setMessage('');
+    setTopic('A new project');
+    setSigned(false);
+    setSignatureResetKey((k) => k + 1);
+    setErrors({});
+    setDispatched(false);
+    setFallbackError(null);
+  };
 
-    if (!senderEmail.trim() || !senderEmail.includes('@')) {
-      nextErrors.email = 'Add an email address with an @ so Yusuf can write back.';
+  const handleDispatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (sending) return;
+
+    const cleanName = senderName.trim();
+    const cleanEmail = senderEmail.trim();
+    const cleanMessage = message.trim();
+
+    const nextErrors: { name?: string; email?: string; message?: string } = {};
+
+    if (!cleanName) {
+      nextErrors.name = 'Tell Yusuf your name so he knows who wrote.';
     }
-    if (!message.trim()) {
+    if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+      nextErrors.email = 'Add a valid email address so Yusuf can write back.';
+    }
+    if (!cleanMessage) {
       nextErrors.message = 'Write a short note before sending the postcard.';
     }
 
-    if (nextErrors.email || nextErrors.message) {
+    if (nextErrors.name || nextErrors.email || nextErrors.message) {
       setErrors(nextErrors);
+      setFallbackError(null);
       return;
     }
 
     setErrors({});
-    setDispatched(true);
+    setFallbackError(null);
 
     const formattedSummary = [
       `STUDIO POSTCARD — ${todayFormatted}`,
       `Topic: ${topic}`,
-      `From: ${senderName.trim() || 'Anonymous'} (${senderEmail.trim()})`,
+      `From: ${cleanName} (${cleanEmail})`,
+      `Signed: ${signed ? 'Yes (hand-signed on postcard)' : 'No'}`,
       ``,
-      message.trim(),
+      cleanMessage,
     ].join('\n');
 
-    navigator.clipboard?.writeText(formattedSummary).catch(() => {});
+    const accessKey = (import.meta.env.VITE_WEB3FORMS_KEY ?? '').trim();
+    const hasConfiguredKey =
+      Boolean(accessKey) && accessKey !== 'your_web3forms_access_key_here';
+
+    if (!hasConfiguredKey) {
+      navigator.clipboard?.writeText(formattedSummary).catch(() => {});
+      setFallbackError(
+        'Direct inbox delivery is not configured yet (VITE_WEB3FORMS_KEY missing). Your note was copied — send it directly via email below.',
+      );
+      return;
+    }
+
+    setSending(true);
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: accessKey,
+          subject: `Portfolio Postcard — ${topic} from ${cleanName}`,
+          from_name: cleanName,
+          email: cleanEmail,
+          topic,
+          message: cleanMessage,
+          signed: signed ? 'Yes (hand-signed on postcard)' : 'No',
+          botcheck,
+        }),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+      };
+
+      if (response.ok && data.success === true) {
+        setDispatched(true);
+        setFallbackError(null);
+      } else {
+        navigator.clipboard?.writeText(formattedSummary).catch(() => {});
+        setFallbackError(
+          data.message ||
+            "Couldn't deliver the postcard right now — your note was copied and is ready to send via email below.",
+        );
+      }
+    } catch {
+      navigator.clipboard?.writeText(formattedSummary).catch(() => {});
+      setFallbackError(
+        "Couldn't reach the delivery server right now — your note was copied and is ready to send via email below.",
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   // Theme-aware archival cardstock tokens
@@ -574,6 +656,9 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
           role="dialog"
           aria-modal="true"
           aria-labelledby="postcard-greeting"
+          data-lenis-prevent
+          data-lenis-prevent-wheel
+          data-lenis-prevent-touch
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -581,7 +666,7 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-8 sm:items-center sm:px-6 sm:py-10 ${
+          className={`fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto overscroll-contain px-4 py-8 sm:items-center sm:px-6 sm:py-10 ${
             isDark ? 'bg-[#060608]/80' : 'bg-[#09090B]/74'
           }`}
         >
@@ -634,6 +719,17 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
                   : 'bg-[#F4F1EA] text-[#161614] shadow-[0_32px_90px_rgba(0,0,0,0.52),0_2px_10px_rgba(0,0,0,0.22)]'
               }`}
             >
+              {/* Hidden Web3Forms Spam Honeypot */}
+              <input
+                type="checkbox"
+                name="botcheck"
+                checked={botcheck}
+                onChange={(e) => setBotcheck(e.target.checked)}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="hidden"
+              />
+
               {/* Tactile Paper-Grain SVG Texture Overlay */}
               <svg
                 aria-hidden="true"
@@ -741,31 +837,47 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
 
                   {/* Inline Natural Typewriter Inputs */}
                   <div className="mt-6 space-y-4">
-                    <div className="flex flex-wrap items-baseline gap-2.5">
-                      <label
-                        htmlFor="postcard-name"
-                        className={`text-[15px] font-medium ${
-                          isDark ? 'text-[#F4F1EA]/82' : 'text-[#161614]/80'
-                        }`}
-                      >
-                        I&apos;m
-                      </label>
-                      <input
-                        id="postcard-name"
-                        type="text"
-                        autoComplete="name"
-                        value={senderName}
-                        onChange={(e) => {
-                          setSenderName(e.target.value);
-                          if (dispatched) setDispatched(false);
-                        }}
-                        placeholder="your name"
-                        className={`min-w-[180px] flex-1 border-0 border-b bg-transparent py-1 text-base focus:outline-none ${
-                          isDark
-                            ? 'border-[#F4F1EA]/18 text-[#F4F1EA] placeholder:text-[#8E8E93]/65 focus:border-[#F4F1EA]'
-                            : 'border-[#161614]/25 text-[#161614] placeholder:text-[#161614]/35 focus:border-[#161614]'
-                        }`}
-                      />
+                    <div>
+                      <div className="flex flex-wrap items-baseline gap-2.5">
+                        <label
+                          htmlFor="postcard-name"
+                          className={`text-[15px] font-medium ${
+                            isDark ? 'text-[#F4F1EA]/82' : 'text-[#161614]/80'
+                          }`}
+                        >
+                          I&apos;m
+                        </label>
+                        <input
+                          id="postcard-name"
+                          type="text"
+                          autoComplete="name"
+                          value={senderName}
+                          aria-invalid={Boolean(errors.name)}
+                          aria-describedby={errors.name ? 'postcard-name-err' : undefined}
+                          onChange={(e) => {
+                            setSenderName(e.target.value);
+                            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                            if (fallbackError) setFallbackError(null);
+                            if (dispatched) setDispatched(false);
+                          }}
+                          placeholder="your name"
+                          className={`min-w-[180px] flex-1 border-0 border-b bg-transparent py-1 text-base focus:outline-none ${
+                            isDark
+                              ? 'border-[#F4F1EA]/18 text-[#F4F1EA] placeholder:text-[#8E8E93]/65 focus:border-[#F4F1EA]'
+                              : 'border-[#161614]/25 text-[#161614] placeholder:text-[#161614]/35 focus:border-[#161614]'
+                          }`}
+                        />
+                      </div>
+                      {errors.name && (
+                        <p
+                          id="postcard-name-err"
+                          className={`mt-1.5 mb-0 text-xs font-medium ${
+                            isDark ? 'text-[#F87171]' : 'text-[#B91C1C]'
+                          }`}
+                        >
+                          {errors.name}
+                        </p>
+                      )}
                     </div>
 
                     <div>
@@ -1001,43 +1113,81 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
                     </div>
                   </div>
 
-                  {/* Bottom: Signature Pad + Theme-Inverted Send Postcard Action */}
+                  {/* Bottom: Signature Pad + Web3Forms Send Postcard Action */}
                   <div className="mt-4">
-                    <SignaturePad isDark={isDark} onSignChange={setSigned} />
+                    <SignaturePad
+                      key={signatureResetKey}
+                      isDark={isDark}
+                      onSignChange={setSigned}
+                    />
 
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="mt-5 space-y-3">
                       {!dispatched ? (
-                        <button
-                          type="submit"
-                          className={`pressable inline-flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-full border-0 px-6 text-sm font-medium hover:opacity-90 ${
-                            isDark
-                              ? 'bg-[#F4F1EA] text-[#0A0A0A]'
-                              : 'bg-[#161614] text-[#F4F1EA]'
-                          }`}
-                        >
-                          <span>Send Postcard</span>
-                          <Send className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-                        </button>
+                        <>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <button
+                              type="submit"
+                              disabled={sending}
+                              className={`pressable inline-flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-full border-0 px-6 text-sm font-medium hover:opacity-90 disabled:cursor-wait disabled:opacity-70 ${
+                                isDark
+                                  ? 'bg-[#F4F1EA] text-[#0A0A0A]'
+                                  : 'bg-[#161614] text-[#F4F1EA]'
+                              }`}
+                            >
+                              <span>{sending ? 'Sending...' : 'Send Postcard'}</span>
+                              {sending ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} aria-hidden="true" />
+                              ) : (
+                                <Send className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                              )}
+                            </button>
+
+                            {fallbackError && (
+                              <a
+                                href={buildMailtoHref()}
+                                className={`pressable inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-medium no-underline hover:opacity-90 ${
+                                  isDark
+                                    ? 'bg-white/12 text-[#F4F1EA]'
+                                    : 'bg-[#161614]/10 text-[#161614]'
+                                }`}
+                              >
+                                <span>Open pre-filled email</span>
+                                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+
+                          {fallbackError && (
+                            <p
+                              role="status"
+                              className={`m-0 text-xs leading-[1.55] ${
+                                isDark ? 'text-[#F87171]' : 'text-[#B91C1C]'
+                              }`}
+                            >
+                              {fallbackError}
+                            </p>
+                          )}
+                        </>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-3">
-                          <a
-                            href={buildMailtoHref()}
-                            className={`pressable inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-xs font-medium no-underline hover:opacity-90 ${
+                        <div role="status" className="space-y-2.5">
+                          <p
+                            className={`m-0 text-sm font-medium ${
+                              isDark ? 'text-[#F4F1EA]' : 'text-[#161614]'
+                            }`}
+                          >
+                            Sent straight to Yusuf&apos;s inbox.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={resetPostcard}
+                            className={`cursor-pointer border-0 bg-transparent p-0 text-xs font-medium underline underline-offset-4 ${
                               isDark
-                                ? 'bg-[#F4F1EA] text-[#0A0A0A]'
-                                : 'bg-[#161614] text-[#F4F1EA]'
+                                ? 'text-[#F4F1EA]/80 hover:text-[#F4F1EA]'
+                                : 'text-[#161614]/75 hover:text-[#161614]'
                             }`}
                           >
-                            <span>Launch pre-filled email</span>
-                            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-                          </a>
-                          <span
-                            className={`font-mono text-[10.5px] ${
-                              isDark ? 'text-[#8E8E93]' : 'text-[#161614]/70'
-                            }`}
-                          >
-                            Note copied to clipboard
-                          </span>
+                            Send another note
+                          </button>
                         </div>
                       )}
                     </div>

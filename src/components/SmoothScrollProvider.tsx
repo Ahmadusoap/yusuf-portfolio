@@ -3,12 +3,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, type ReactNo
 
 interface SmoothScrollContextValue {
   scrollTo: (target: string | number | HTMLElement) => void;
-  setLocked: (locked: boolean) => void;
+  lockScroll: () => void;
+  unlockScroll: () => void;
 }
 
 const SmoothScrollContext = createContext<SmoothScrollContextValue>({
   scrollTo: () => {},
-  setLocked: () => {},
+  lockScroll: () => {},
+  unlockScroll: () => {},
 });
 
 export function useSmoothScroll() {
@@ -22,6 +24,7 @@ interface SmoothScrollProviderProps {
 
 export function SmoothScrollProvider({ reducedMotion, children }: SmoothScrollProviderProps) {
   const lenisRef = useRef<Lenis | null>(null);
+  const lockCountRef = useRef(0);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -38,6 +41,11 @@ export function SmoothScrollProvider({ reducedMotion, children }: SmoothScrollPr
     });
 
     lenisRef.current = lenis;
+
+    // Respect any overlay already holding a scroll lock across re-init
+    if (lockCountRef.current > 0) {
+      lenis.stop();
+    }
 
     let rafId = 0;
     const raf = (time: number) => {
@@ -77,18 +85,26 @@ export function SmoothScrollProvider({ reducedMotion, children }: SmoothScrollPr
     [reducedMotion],
   );
 
-  const setLocked = useCallback((locked: boolean) => {
-    if (locked) {
+  const lockScroll = useCallback(() => {
+    lockCountRef.current += 1;
+    if (lockCountRef.current === 1) {
       lenisRef.current?.stop();
       document.documentElement.style.overflow = 'hidden';
-    } else {
+      document.body.style.overflow = 'hidden';
+    }
+  }, []);
+
+  const unlockScroll = useCallback(() => {
+    lockCountRef.current = Math.max(0, lockCountRef.current - 1);
+    if (lockCountRef.current === 0) {
       document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
       lenisRef.current?.start();
     }
   }, []);
 
   return (
-    <SmoothScrollContext.Provider value={{ scrollTo, setLocked }}>
+    <SmoothScrollContext.Provider value={{ scrollTo, lockScroll, unlockScroll }}>
       {children}
     </SmoothScrollContext.Provider>
   );

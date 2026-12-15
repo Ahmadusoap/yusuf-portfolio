@@ -254,7 +254,7 @@ export function CustomCursor({ theme, reducedMotion }: CustomCursorProps) {
   const quillEdge = isDark ? '#09090B' : '#F4F1EA';
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[90] select-none">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[120] select-none">
       <div ref={ripplesRef} className="pointer-events-none fixed inset-0" />
 
       {/* Default Ink Reticle — Base 38px ring scaled cleanly on GPU */}

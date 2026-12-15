@@ -45,7 +45,7 @@ export function CommandPalette({
   onCopyEmail,
   emailCopied,
 }: CommandPaletteProps) {
-  const { scrollTo, setLocked } = useSmoothScroll();
+  const { scrollTo, lockScroll, unlockScroll } = useSmoothScroll();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -209,16 +209,17 @@ export function CommandPalette({
   }, [query, open]);
 
   useEffect(() => {
-    if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
-      setQuery('');
-      setLocked(true);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } else {
-      setLocked(false);
+    if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    setQuery('');
+    lockScroll();
+    requestAnimationFrame(() => inputRef.current?.focus());
+
+    return () => {
+      unlockScroll();
       previousFocusRef.current?.focus?.();
-    }
-  }, [open, setLocked]);
+    };
+  }, [lockScroll, open, unlockScroll]);
 
   useEffect(() => {
     if (!open) return;
@@ -278,7 +279,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--backdrop)] px-4 pt-[12vh]"
+      className="fixed inset-0 z-[90] flex items-start justify-center bg-[var(--backdrop)] px-4 pt-[12vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Quick jump menu"
@@ -286,8 +287,8 @@ export function CommandPalette({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[560px] overflow-hidden rounded-2xl bg-[var(--bg-elevated)] text-[var(--ink)] shadow-[0_24px_64px_rgba(0,0,0,0.22)]">
-        <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
+      <div className="flex max-h-[76vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-[var(--bg-elevated)] text-[var(--ink)] shadow-[0_24px_64px_rgba(0,0,0,0.22)]">
+        <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" strokeWidth={1.6} aria-hidden="true" />
           <input
             ref={inputRef}
@@ -308,7 +309,14 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div className="max-h-[56vh] overflow-y-auto py-2" role="listbox" aria-label="Available commands">
+        <div
+          data-lenis-prevent
+          data-lenis-prevent-wheel
+          data-lenis-prevent-touch
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
+          role="listbox"
+          aria-label="Available commands"
+        >
           {filtered.length === 0 ? (
             <p className="px-4 py-8 text-center text-xs text-[var(--ink-secondary)]">
               Nothing matched that search
@@ -360,7 +368,7 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2.5 text-[11px] text-[var(--ink-secondary)]">
+        <div className="flex shrink-0 items-center justify-between border-t border-[var(--border)] px-4 py-2.5 text-[11px] text-[var(--ink-secondary)]">
           <span>↑↓ Navigate · ↵ Select · Esc Close</span>
           <span>Yusuf — Quick Jump</span>
         </div>
