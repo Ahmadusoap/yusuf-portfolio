@@ -54,7 +54,7 @@ export const IDENTITY = {
   displayName: 'Ahmad Yusuf Fardeen',
   monogram: 'AYF',
   headline: 'Software Developer crafting interactive frontends, mobile systems, and bulletproof QA.',
-  roleLine: 'Software Developer — Frontend Development | Software Engineering | QA & Testing',
+  roleLine: 'Software Developer: Frontend Development | Software Engineering | QA & Testing',
   location: 'Seri Kembangan, Selangor, Malaysia',
   locationShort: 'SERI KEMBANGAN, MY',
   educationShort: 'UNIKL MIIT SOFTWARE ENGINEERING',

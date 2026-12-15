@@ -20,8 +20,8 @@ import { IDENTITY, type ProjectItem } from './data/portfolio';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { useTheme } from './hooks/useTheme';
 
-const HOME_TITLE = 'Ahmad Yusuf Fardeen — Software Developer';
-const NOT_FOUND_TITLE = 'Nothing here — Ahmad Yusuf Fardeen';
+const HOME_TITLE = 'Ahmad Yusuf Fardeen: Software Developer';
+const NOT_FOUND_TITLE = 'Nothing here. Are you lost?';
 
 function normalizePathname(raw: string): string {
   const trimmed = raw.replace(/\/+$/, '');
