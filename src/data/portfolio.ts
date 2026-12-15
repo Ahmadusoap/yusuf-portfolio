@@ -49,6 +49,9 @@ export interface LanguageItem {
   proficiency: string;
 }
 
+export const RESUME_PDF_PATH = '/Yusuf-Resume-2027.pdf';
+export const RESUME_DOWNLOAD_FILENAME = 'Ahmad-Yusuf-Fardeen-Resume-2027.pdf';
+
 export const IDENTITY = {
   fullName: 'Ahmad Yusuf Fardeen Bin Ajhar',
   displayName: 'Ahmad Yusuf Fardeen',

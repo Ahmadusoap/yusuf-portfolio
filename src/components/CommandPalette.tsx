@@ -3,17 +3,26 @@ import {
   Check,
   Copy,
   CornerDownLeft,
-  FileText,
+  Download,
   Mail,
   Moon,
   Search,
   Sun,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IDENTITY, PROJECTS, type ProjectItem } from '../data/portfolio';
+import {
+  IDENTITY,
+  PROJECTS,
+  RESUME_DOWNLOAD_FILENAME,
+  RESUME_PDF_PATH,
+  type ProjectItem,
+} from '../data/portfolio';
 import type { Theme } from '../hooks/useTheme';
 import { useSmoothScroll } from './SmoothScrollProvider';
+import { useSound } from './SoundProvider';
 
 interface CommandAction {
   id: string;
@@ -46,6 +55,7 @@ export function CommandPalette({
   emailCopied,
 }: CommandPaletteProps) {
   const { scrollTo, acquireScrollLock, releaseScrollLock } = useSmoothScroll();
+  const { soundEnabled, toggleSound, playTick } = useSound();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -56,7 +66,7 @@ export function CommandPalette({
       {
         id: 'action-postcard',
         group: 'Actions',
-        label: 'Send Yusuf a note (Studio Postcard)',
+        label: 'Send me a note (Studio Postcard)',
         meta: 'Postcard',
         keywords: 'contact note message postcard write hello hire email',
         onRun: () => {
@@ -156,14 +166,32 @@ export function CommandPalette({
         },
       },
       {
+        id: 'action-sound',
+        group: 'Actions',
+        label: soundEnabled ? 'Mute subtle sound effects' : 'Enable subtle sound effects',
+        meta: soundEnabled ? 'On' : 'Off',
+        keywords: 'sound audio mute unmute volume sfx micro-sound toggle',
+        onRun: () => {
+          toggleSound();
+          onClose();
+        },
+      },
+      {
         id: 'action-resume',
         group: 'Actions',
-        label: 'Print / save resume summary (PDF)',
-        meta: 'Print',
-        keywords: 'resume cv pdf download print summary',
+        label: 'Download Resume (PDF)',
+        meta: 'PDF',
+        keywords: 'resume cv pdf download curriculum vitae',
         onRun: () => {
+          playTick();
           onClose();
-          window.setTimeout(() => window.print(), 60);
+          const link = document.createElement('a');
+          link.href = RESUME_PDF_PATH;
+          link.download = RESUME_DOWNLOAD_FILENAME;
+          link.rel = 'noopener noreferrer';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
         },
       },
       {
@@ -191,7 +219,19 @@ export function CommandPalette({
     ];
 
     return [navActions[0], ...utilityActions, ...navActions.slice(1), ...projectActions];
-  }, [emailCopied, onClose, onCopyEmail, onOpenPostcard, onSelectProject, onToggleTheme, scrollTo, theme]);
+  }, [
+    emailCopied,
+    onClose,
+    onCopyEmail,
+    onOpenPostcard,
+    onSelectProject,
+    onToggleTheme,
+    playTick,
+    scrollTo,
+    soundEnabled,
+    theme,
+    toggleSound,
+  ]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -268,8 +308,15 @@ export function CommandPalette({
         <Moon className="h-3.5 w-3.5" strokeWidth={1.6} />
       );
     }
+    if (id === 'action-sound') {
+      return soundEnabled ? (
+        <Volume2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+      ) : (
+        <VolumeX className="h-3.5 w-3.5" strokeWidth={1.6} />
+      );
+    }
     if (id === 'action-resume') {
-      return <FileText className="h-3.5 w-3.5" strokeWidth={1.6} />;
+      return <Download className="h-3.5 w-3.5" strokeWidth={1.6} />;
     }
     if (id === 'action-github' || id === 'action-linkedin') {
       return <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.6} />;

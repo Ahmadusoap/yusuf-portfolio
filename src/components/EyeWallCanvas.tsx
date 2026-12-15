@@ -1034,18 +1034,45 @@ export function EyeWallCanvas({ theme, reducedMotion, routeKey = 'home' }: EyeWa
 
     rebuild();
 
-    if (reducedRef.current) {
-      renderFrame(performance.now(), true);
-    } else {
-      const loop = (now: number) => {
-        if (!document.hidden) {
-          renderFrame(now, false);
-        }
-        rafId = requestAnimationFrame(loop);
-      };
+    const loop = (now: number) => {
+      renderFrame(now, false);
       rafId = requestAnimationFrame(loop);
+    };
+
+    const startLoop = () => {
+      if (reducedRef.current || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
+      canvas.dataset.paused = 'false';
+      rafId = requestAnimationFrame(loop);
+    };
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      canvas.dataset.paused = 'true';
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        pressState.down = false;
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    if (reducedRef.current) {
+      canvas.dataset.paused = 'true';
+      renderFrame(performance.now(), true);
+    } else if (document.hidden) {
+      stopLoop();
+    } else {
+      startLoop();
     }
 
+    document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
@@ -1060,9 +1087,10 @@ export function EyeWallCanvas({ theme, reducedMotion, routeKey = 'home' }: EyeWa
     window.addEventListener('resize', scheduleRebuild, { passive: true });
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
       window.clearTimeout(resizeTimer);
       ro?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);

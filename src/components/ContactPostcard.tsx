@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IDENTITY } from '../data/portfolio';
 import type { Theme } from '../hooks/useTheme';
 import { useSmoothScroll } from './SmoothScrollProvider';
+import { useSound } from './SoundProvider';
 
 const TOPICS = [
   'A new project',
@@ -462,6 +463,7 @@ function SignaturePad({
 
 export function ContactPostcard({ open, onClose, theme, reducedMotion }: ContactPostcardProps) {
   const { acquireScrollLock, releaseScrollLock } = useSmoothScroll();
+  const { playStamp, playTick } = useSound();
   const backBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -627,6 +629,7 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
       if (response.ok && data.success === true) {
         setDispatched(true);
         setFallbackError(null);
+        playStamp();
       } else {
         navigator.clipboard?.writeText(formattedSummary).catch(() => {});
         setFallbackError(
@@ -796,6 +799,7 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
                             role="radio"
                             aria-checked={active}
                             onClick={() => {
+                              playTick();
                               setTopic(item);
                               if (dispatched) setDispatched(false);
                             }}

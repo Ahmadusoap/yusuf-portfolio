@@ -1,8 +1,9 @@
-import { ArrowRight, ArrowUp, ArrowUpRight, Check, Copy } from 'lucide-react';
-import { IDENTITY } from '../data/portfolio';
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Check, Copy } from 'lucide-react';
+import { IDENTITY, RESUME_DOWNLOAD_FILENAME, RESUME_PDF_PATH } from '../data/portfolio';
 import { KineticLines } from './KineticText';
 import { Magnetic } from './Magnetic';
 import { useSmoothScroll } from './SmoothScrollProvider';
+import { useSound } from './SoundProvider';
 import { SplitRollText } from './SplitRollText';
 
 interface ContactFooterProps {
@@ -19,6 +20,7 @@ export function ContactFooter({
   reducedMotion,
 }: ContactFooterProps) {
   const { scrollTo } = useSmoothScroll();
+  const { playTick } = useSound();
 
   return (
     <footer
@@ -132,6 +134,21 @@ export function ContactFooter({
               </span>
             </span>
             <ArrowUpRight className="ml-2 h-4 w-4 shrink-0 text-[var(--ink-secondary)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink)]" strokeWidth={1.6} aria-hidden="true" />
+          </a>
+
+          <a
+            href={RESUME_PDF_PATH}
+            download={RESUME_DOWNLOAD_FILENAME}
+            onClick={playTick}
+            className="pressable split-roll-trigger group flex min-h-[44px] items-center justify-between text-sm font-medium text-[var(--ink)] no-underline"
+          >
+            <span className="min-w-0">
+              <span className="block text-xs text-[var(--ink-secondary)]">Resume</span>
+              <span className="mt-0.5 block text-sm">
+                <SplitRollText text="Download Resume (PDF)" />
+              </span>
+            </span>
+            <ArrowDown className="ml-2 h-4 w-4 shrink-0 text-[var(--ink-secondary)] transition-transform duration-200 group-hover:translate-y-0.5 group-hover:text-[var(--ink)]" strokeWidth={1.6} aria-hidden="true" />
           </a>
         </div>
       </div>

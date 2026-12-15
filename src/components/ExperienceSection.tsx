@@ -1,17 +1,26 @@
-import { Minus, Plus } from 'lucide-react';
+import { ArrowDown, Minus, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
-import { EXPERIENCES, QA_DISCIPLINE } from '../data/portfolio';
+import {
+  EXPERIENCES,
+  QA_DISCIPLINE,
+  RESUME_DOWNLOAD_FILENAME,
+  RESUME_PDF_PATH,
+} from '../data/portfolio';
 import { MaskedWords } from './KineticText';
+import { useSound } from './SoundProvider';
+import { SplitRollText } from './SplitRollText';
 
 interface ExperienceSectionProps {
   reducedMotion: boolean;
 }
 
 export function ExperienceSection({ reducedMotion }: ExperienceSectionProps) {
+  const { playTick } = useSound();
   const [expandedId, setExpandedId] = useState<string>('softpillow');
 
   const toggleItem = (id: string) => {
+    playTick();
     setExpandedId((prev) => (prev === id ? '' : id));
   };
 
@@ -48,6 +57,18 @@ export function ExperienceSection({ reducedMotion }: ExperienceSectionProps) {
                 </li>
               ))}
             </ul>
+
+            <div className="mt-7">
+              <a
+                href={RESUME_PDF_PATH}
+                download={RESUME_DOWNLOAD_FILENAME}
+                onClick={playTick}
+                className="pressable editorial-link split-roll-trigger inline-flex min-h-[38px] items-center gap-1.5 py-1 text-xs font-medium text-[var(--ink)] no-underline"
+              >
+                <SplitRollText text="Resume (PDF)" />
+                <ArrowDown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </div>
 

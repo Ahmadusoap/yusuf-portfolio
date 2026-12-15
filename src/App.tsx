@@ -14,14 +14,13 @@ import { ProjectDrawer } from './components/ProjectDrawer';
 import { ProjectedSkillsCanvas } from './components/ProjectedSkillsCanvas';
 import { ScrollScrubBio } from './components/ScrollScrubBio';
 import { SmoothScrollProvider, useSmoothScroll } from './components/SmoothScrollProvider';
+import { SoundProvider, useSound } from './components/SoundProvider';
 import { TelemetryBar } from './components/TelemetryBar';
 import { WorkIndex } from './components/WorkIndex';
 import { IDENTITY, type ProjectItem } from './data/portfolio';
 import { useReducedMotion } from './hooks/useReducedMotion';
+import { useTabPresence } from './hooks/useTabPresence';
 import { useTheme } from './hooks/useTheme';
-
-const HOME_TITLE = 'Ahmad Yusuf Fardeen: Software Developer';
-const NOT_FOUND_TITLE = 'Nothing here. Are you lost?';
 
 function normalizePathname(raw: string): string {
   const trimmed = raw.replace(/\/+$/, '');
@@ -35,11 +34,15 @@ interface PortfolioShellProps {
 function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
   const { theme, toggleTheme } = useTheme();
   const { scrollTo } = useSmoothScroll();
+  const { playTick, playPaper } = useSound();
 
   const [pathname, setPathname] = useState<string>(() =>
     typeof window === 'undefined' ? '/' : normalizePathname(window.location.pathname),
   );
   const isHome = pathname === '/';
+
+  // Central document.title + background tab "Still watching..." easter egg
+  useTabPresence(isHome);
 
   // Fast opening curtain mounts once on initial load (never replays on 404 -> / return)
   const [isRevealed, setIsRevealed] = useState(false);
@@ -59,12 +62,13 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Sync document.title for / vs 404
-  useEffect(() => {
-    document.title = isHome ? HOME_TITLE : NOT_FOUND_TITLE;
-  }, [isHome]);
+  const handleToggleTheme = useCallback(() => {
+    playTick();
+    toggleTheme();
+  }, [playTick, toggleTheme]);
 
   const handleReturnHome = useCallback(() => {
+    playTick();
     if (window.location.pathname !== '/') {
       window.history.pushState({}, '', '/');
     }
@@ -73,13 +77,29 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
       scrollTo(0);
       window.scrollTo({ top: 0, behavior: 'auto' });
     });
-  }, [scrollTo]);
+  }, [playTick, scrollTo]);
 
   const handleOpenPostcard = useCallback(() => {
+    playPaper();
     setPaletteOpen(false);
     setActiveProject(null);
     setPostcardOpen(true);
-  }, []);
+  }, [playPaper]);
+
+  const handleOpenPalette = useCallback(() => {
+    playTick();
+    setActiveProject(null);
+    setPostcardOpen(false);
+    setPaletteOpen(true);
+  }, [playTick]);
+
+  const handleSelectProject = useCallback(
+    (project: ProjectItem) => {
+      playTick();
+      setActiveProject(project);
+    },
+    [playTick],
+  );
 
   const handleCopyEmail = useCallback(() => {
     const email = IDENTITY.email;
@@ -116,12 +136,15 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
         e.preventDefault();
         setActiveProject(null);
         setPostcardOpen(false);
-        setPaletteOpen((prev) => !prev);
+        setPaletteOpen((prev) => {
+          if (!prev) playTick();
+          return !prev;
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isHome]);
+  }, [isHome, playTick]);
 
   return (
     <>
@@ -153,12 +176,8 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
           {/* Minimal Human Top Bar + Bottom Hairline Scroll Progress (z-40) */}
           <TelemetryBar
             theme={theme}
-            onToggleTheme={toggleTheme}
-            onOpenPalette={() => {
-              setActiveProject(null);
-              setPostcardOpen(false);
-              setPaletteOpen(true);
-            }}
+            onToggleTheme={handleToggleTheme}
+            onOpenPalette={handleOpenPalette}
             onOpenPostcard={handleOpenPostcard}
             reducedMotion={reducedMotion}
           />
@@ -170,11 +189,7 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
           >
             <main id="main-content">
               <HeroSection
-                onOpenPalette={() => {
-                  setActiveProject(null);
-                  setPostcardOpen(false);
-                  setPaletteOpen(true);
-                }}
+                onOpenPalette={handleOpenPalette}
                 isRevealed={isRevealed}
                 reducedMotion={reducedMotion}
               />
@@ -182,7 +197,7 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
               <ScrollScrubBio reducedMotion={reducedMotion} />
 
               <WorkIndex
-                onSelectProject={(project) => setActiveProject(project)}
+                onSelectProject={handleSelectProject}
                 reducedMotion={reducedMotion}
               />
 
@@ -207,7 +222,7 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
           <ProjectDrawer
             project={activeProject}
             onClose={() => setActiveProject(null)}
-            onSelectProject={(project) => setActiveProject(project)}
+            onSelectProject={handleSelectProject}
             reducedMotion={reducedMotion}
           />
 
@@ -224,8 +239,8 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
             open={paletteOpen}
             onClose={() => setPaletteOpen(false)}
             theme={theme}
-            onToggleTheme={toggleTheme}
-            onSelectProject={(project) => setActiveProject(project)}
+            onToggleTheme={handleToggleTheme}
+            onSelectProject={handleSelectProject}
             onOpenPostcard={handleOpenPostcard}
             onCopyEmail={handleCopyEmail}
             emailCopied={emailCopied}
@@ -234,7 +249,7 @@ function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
       ) : (
         <NotFoundView
           theme={theme}
-          onToggleTheme={toggleTheme}
+          onToggleTheme={handleToggleTheme}
           onReturnHome={handleReturnHome}
           isRevealed={isRevealed}
           reducedMotion={reducedMotion}
@@ -248,9 +263,11 @@ export function App() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <SmoothScrollProvider reducedMotion={reducedMotion}>
-      <PortfolioShell reducedMotion={reducedMotion} />
-    </SmoothScrollProvider>
+    <SoundProvider>
+      <SmoothScrollProvider reducedMotion={reducedMotion}>
+        <PortfolioShell reducedMotion={reducedMotion} />
+      </SmoothScrollProvider>
+    </SoundProvider>
   );
 }
 

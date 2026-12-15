@@ -6,6 +6,7 @@ import {
   type SkillNode,
 } from '../data/skillIcons';
 import { MaskedWords } from './KineticText';
+import { useSound } from './SoundProvider';
 
 const FILTER_TABS: { id: SkillCategory; label: string }[] = [
   { id: 'ALL', label: 'All' },
@@ -85,6 +86,7 @@ interface ProjectedSkillsCanvasProps {
 }
 
 export function ProjectedSkillsCanvas({ reducedMotion }: ProjectedSkillsCanvasProps) {
+  const { playTick } = useSound();
   const [activeCategory, setActiveCategory] = useState<SkillCategory>('ALL');
   const [selectedId, setSelectedId] = useState<string>('react');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -314,7 +316,10 @@ export function ProjectedSkillsCanvas({ reducedMotion }: ProjectedSkillsCanvasPr
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setActiveCategory(tab.id)}
+                onClick={() => {
+                  playTick();
+                  setActiveCategory(tab.id);
+                }}
                 className={`pressable relative min-h-[38px] cursor-pointer border-0 bg-transparent px-0.5 py-1.5 text-sm font-medium transition-colors ${
                   isActive
                     ? 'text-[var(--ink)]'
@@ -377,7 +382,10 @@ export function ProjectedSkillsCanvas({ reducedMotion }: ProjectedSkillsCanvasPr
                 }}
                 onBlur={() => setHoveredId(null)}
                 onClick={() => {
-                  if (isMatch) setSelectedId(skill.id);
+                  if (isMatch) {
+                    playTick();
+                    setSelectedId(skill.id);
+                  }
                 }}
                 style={{ pointerEvents: isMatch ? 'auto' : 'none' }}
                 className="group flex min-h-[64px] min-w-[64px] cursor-pointer flex-col items-center justify-center gap-2.5 border-0 bg-transparent p-2 text-[var(--ink)] will-change-transform focus-visible:rounded-full"

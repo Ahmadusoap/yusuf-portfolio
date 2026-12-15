@@ -1,9 +1,10 @@
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Menu, Moon, Sun, Volume2, VolumeX, X } from 'lucide-react';
 import { motion, useScroll, useSpring } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { NAV_ITEMS } from '../data/portfolio';
 import type { Theme } from '../hooks/useTheme';
 import { useSmoothScroll } from './SmoothScrollProvider';
+import { useSound } from './SoundProvider';
 import { SplitRollText } from './SplitRollText';
 
 function formatMalaysiaTime(date: Date) {
@@ -43,6 +44,7 @@ export function TelemetryBar({
   reducedMotion,
 }: TelemetryBarProps) {
   const { scrollTo } = useSmoothScroll();
+  const { soundEnabled, toggleSound, playTick } = useSound();
   const [activeSection, setActiveSection] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -82,6 +84,7 @@ export function TelemetryBar({
       onOpenPostcard();
       return;
     }
+    playTick();
     scrollTo(`#${id}`);
   };
 
@@ -95,6 +98,7 @@ export function TelemetryBar({
             onClick={(e) => {
               e.preventDefault();
               setMobileMenuOpen(false);
+              playTick();
               scrollTo(0);
             }}
             className="font-display pressable split-roll-trigger inline-flex min-h-[44px] items-center text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)] no-underline"
@@ -148,6 +152,23 @@ export function TelemetryBar({
               aria-hidden="true"
             />
             <span>Available for work</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={soundEnabled ? 'Mute subtle sound effects' : 'Enable subtle sound effects'}
+            aria-pressed={soundEnabled}
+            title={soundEnabled ? 'Sound on' : 'Sound muted'}
+            className={`pressable inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent hover:bg-[var(--surface-hover)] ${
+              soundEnabled ? 'text-[var(--ink)]' : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+            }`}
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+            )}
           </button>
 
           <button
