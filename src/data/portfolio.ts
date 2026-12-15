@@ -1,3 +1,11 @@
+export interface ProjectMedia {
+  type: 'youtube';
+  videoId: string;
+  watchUrl: string;
+  title: string;
+  caption: string;
+}
+
 export interface ProjectItem {
   id: string;
   index: string;
@@ -13,6 +21,7 @@ export interface ProjectItem {
   deliverables: string[];
   highlights: string[];
   plateType: '3ven' | 'horizon-go' | 'pema' | 'horizon-motorsports';
+  media?: ProjectMedia;
   links?: { label: string; href: string }[];
 }
 
@@ -117,6 +126,13 @@ export const PROJECTS: ProjectItem[] = [
       'Engineered real-time Firestore synchronization with role/user-based data access across mobile and web.',
     ],
     plateType: 'horizon-go',
+    media: {
+      type: 'youtube',
+      videoId: 'RaMfmAsH99Y',
+      watchUrl: 'https://www.youtube.com/watch?v=RaMfmAsH99Y',
+      title: 'HORIZON-GO Video Promotion',
+      caption: 'Promo walkthrough — mobile booking, live timing, QR check-in & admin race control',
+    },
     links: [{ label: 'GitHub Profile', href: 'https://github.com/Ahmadusoap' }],
   },
   {

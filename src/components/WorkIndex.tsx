@@ -23,7 +23,19 @@ export function WorkIndex({ onSelectProject, reducedMotion }: WorkIndexProps) {
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    setCanHover(window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const update = () => {
+      const eligible = mq.matches && window.innerWidth >= 768;
+      setCanHover(eligible);
+      if (!eligible) setHoveredProject(null);
+    };
+    update();
+    mq.addEventListener('change', update);
+    window.addEventListener('resize', update, { passive: true });
+    return () => {
+      mq.removeEventListener('change', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   useEffect(() => {
@@ -106,7 +118,10 @@ export function WorkIndex({ onSelectProject, reducedMotion }: WorkIndexProps) {
               bounce: 0.08,
               delay: reducedMotion ? 0 : idx * 0.06,
             }}
-            onClick={() => onSelectProject(project)}
+            onClick={() => {
+              setHoveredProject(null);
+              onSelectProject(project);
+            }}
             onMouseEnter={(e) => {
               if (!canHover || reducedMotion) return;
               const plateW = 320;

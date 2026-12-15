@@ -10,10 +10,11 @@ const EDITORIAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 interface HeroSectionProps {
   onOpenPalette: (viaPointer?: boolean) => void;
+  isRevealed: boolean;
   reducedMotion: boolean;
 }
 
-export function HeroSection({ onOpenPalette, reducedMotion }: HeroSectionProps) {
+export function HeroSection({ onOpenPalette, isRevealed, reducedMotion }: HeroSectionProps) {
   const { scrollTo } = useSmoothScroll();
 
   return (
@@ -26,7 +27,7 @@ export function HeroSection({ onOpenPalette, reducedMotion }: HeroSectionProps) 
         {/* Warm Human Eyebrow */}
         <motion.p
           initial={{ opacity: 0, y: reducedMotion ? 0 : 8 }}
-          animate={{ opacity: 1, y: 0 }}
+          animate={isRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: reducedMotion ? 0 : 8 }}
           transition={{ duration: reducedMotion ? 0.2 : 0.55, ease: EDITORIAL_EASE }}
           className="m-0 mb-4 text-[15px] font-medium tracking-[-0.01em] text-[var(--ink-secondary)]"
         >
@@ -38,6 +39,7 @@ export function HeroSection({ onOpenPalette, reducedMotion }: HeroSectionProps) 
           <MaskedWords
             text={IDENTITY.displayName}
             immediate
+            ready={isRevealed}
             baseDelay={0.04}
             staggerStep={0.065}
             duration={0.8}
@@ -50,6 +52,7 @@ export function HeroSection({ onOpenPalette, reducedMotion }: HeroSectionProps) 
           <MaskedWords
             text="Software Developer crafting interactive frontends, mobile systems, and bulletproof QA."
             immediate
+            ready={isRevealed}
             baseDelay={0.22}
             staggerStep={0.028}
             duration={0.72}
@@ -60,7 +63,7 @@ export function HeroSection({ onOpenPalette, reducedMotion }: HeroSectionProps) 
         {/* Natural Open Metadata Line */}
         <motion.div
           initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
+          animate={isRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: reducedMotion ? 0 : 12 }}
           transition={{
             duration: reducedMotion ? 0.2 : 0.6,
             delay: reducedMotion ? 0 : 0.42,
@@ -82,7 +85,7 @@ export function HeroSection({ onOpenPalette, reducedMotion }: HeroSectionProps) 
         {/* Two Borderless Editorial Actions */}
         <motion.div
           initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
+          animate={isRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: reducedMotion ? 0 : 14 }}
           transition={{
             duration: reducedMotion ? 0.2 : 0.62,
             delay: reducedMotion ? 0 : 0.5,

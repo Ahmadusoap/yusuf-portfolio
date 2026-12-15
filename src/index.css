@@ -48,6 +48,18 @@ html.dark {
   color-scheme: dark;
 }
 
+/* Hide visible native scrollbars across page and overlays while preserving scroll */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 html {
   background-color: var(--bg);
   color: var(--ink);

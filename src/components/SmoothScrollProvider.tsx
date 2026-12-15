@@ -1,20 +1,43 @@
 import Lenis from 'lenis';
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 interface SmoothScrollContextValue {
   scrollTo: (target: string | number | HTMLElement) => void;
-  lockScroll: () => void;
-  unlockScroll: () => void;
+  acquireScrollLock: (id: string) => void;
+  releaseScrollLock: (id: string) => void;
 }
 
 const SmoothScrollContext = createContext<SmoothScrollContextValue>({
   scrollTo: () => {},
-  lockScroll: () => {},
-  unlockScroll: () => {},
+  acquireScrollLock: () => {},
+  releaseScrollLock: () => {},
 });
 
 export function useSmoothScroll() {
   return useContext(SmoothScrollContext);
+}
+
+function applyScrollLockToDom(lenis: Lenis | null, locked: boolean) {
+  if (locked) {
+    lenis?.stop();
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.documentElement.style.removeProperty('overflow');
+    document.body.style.removeProperty('overflow');
+    document.documentElement.classList.remove('lenis-stopped');
+    document.body.classList.remove('lenis-stopped');
+    lenis?.start();
+    lenis?.resize();
+  }
 }
 
 interface SmoothScrollProviderProps {
@@ -24,12 +47,40 @@ interface SmoothScrollProviderProps {
 
 export function SmoothScrollProvider({ reducedMotion, children }: SmoothScrollProviderProps) {
   const lenisRef = useRef<Lenis | null>(null);
-  const lockCountRef = useRef(0);
+  const lockIdsRef = useRef<Set<string>>(new Set());
+  const [isScrollLocked, setIsScrollLocked] = useState(false);
+  const isScrollLockedRef = useRef(false);
 
+  const syncLockState = useCallback(() => {
+    const nextLocked = lockIdsRef.current.size > 0;
+    isScrollLockedRef.current = nextLocked;
+    setIsScrollLocked(nextLocked);
+  }, []);
+
+  const acquireScrollLock = useCallback(
+    (id: string) => {
+      if (lockIdsRef.current.has(id)) return;
+      lockIdsRef.current.add(id);
+      syncLockState();
+    },
+    [syncLockState],
+  );
+
+  const releaseScrollLock = useCallback(
+    (id: string) => {
+      if (!lockIdsRef.current.has(id)) return;
+      lockIdsRef.current.delete(id);
+      syncLockState();
+    },
+    [syncLockState],
+  );
+
+  // Initialize / tear down Lenis smooth scrolling
   useEffect(() => {
     if (reducedMotion) {
       lenisRef.current?.destroy();
       lenisRef.current = null;
+      applyScrollLockToDom(null, isScrollLockedRef.current);
       return;
     }
 
@@ -42,10 +93,8 @@ export function SmoothScrollProvider({ reducedMotion, children }: SmoothScrollPr
 
     lenisRef.current = lenis;
 
-    // Respect any overlay already holding a scroll lock across re-init
-    if (lockCountRef.current > 0) {
-      lenis.stop();
-    }
+    // Immediately apply current lock state right after Lenis is created
+    applyScrollLockToDom(lenis, isScrollLockedRef.current);
 
     let rafId = 0;
     const raf = (time: number) => {
@@ -58,8 +107,17 @@ export function SmoothScrollProvider({ reducedMotion, children }: SmoothScrollPr
       cancelAnimationFrame(rafId);
       lenis.destroy();
       lenisRef.current = null;
+      document.documentElement.style.removeProperty('overflow');
+      document.body.style.removeProperty('overflow');
+      document.documentElement.classList.remove('lenis-stopped');
+      document.body.classList.remove('lenis-stopped');
     };
   }, [reducedMotion]);
+
+  // Single authoritative sync effect whenever active lock set changes
+  useEffect(() => {
+    applyScrollLockToDom(lenisRef.current, isScrollLocked);
+  }, [isScrollLocked]);
 
   const scrollTo = useCallback(
     (target: string | number | HTMLElement) => {
@@ -85,26 +143,8 @@ export function SmoothScrollProvider({ reducedMotion, children }: SmoothScrollPr
     [reducedMotion],
   );
 
-  const lockScroll = useCallback(() => {
-    lockCountRef.current += 1;
-    if (lockCountRef.current === 1) {
-      lenisRef.current?.stop();
-      document.documentElement.style.overflow = 'hidden';
-      document.body.style.overflow = 'hidden';
-    }
-  }, []);
-
-  const unlockScroll = useCallback(() => {
-    lockCountRef.current = Math.max(0, lockCountRef.current - 1);
-    if (lockCountRef.current === 0) {
-      document.documentElement.style.overflow = '';
-      document.body.style.overflow = '';
-      lenisRef.current?.start();
-    }
-  }, []);
-
   return (
-    <SmoothScrollContext.Provider value={{ scrollTo, lockScroll, unlockScroll }}>
+    <SmoothScrollContext.Provider value={{ scrollTo, acquireScrollLock, releaseScrollLock }}>
       {children}
     </SmoothScrollContext.Provider>
   );

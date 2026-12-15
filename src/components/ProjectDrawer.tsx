@@ -1,9 +1,71 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef } from 'react';
-import { PROJECTS, type ProjectItem } from '../data/portfolio';
+import { useEffect, useRef, useState } from 'react';
+import { PROJECTS, type ProjectItem, type ProjectMedia } from '../data/portfolio';
+import { Magnetic } from './Magnetic';
 import { ProjectPreviewPlate } from './ProjectPreviewPlate';
 import { useSmoothScroll } from './SmoothScrollProvider';
+
+function DrawerYouTubeMedia({
+  media,
+  reducedMotion,
+}: {
+  media: ProjectMedia;
+  reducedMotion: boolean;
+}) {
+  const [loaded, setLoaded] = useState(false);
+
+  const embedUrl = `https://www.youtube-nocookie.com/embed/${media.videoId}?${
+    reducedMotion ? '' : 'autoplay=1&'
+  }mute=1&loop=1&playlist=${media.videoId}&controls=1&modestbranding=1&rel=0&playsinline=1`;
+
+  return (
+    <div>
+      <div className="relative isolate aspect-video w-full overflow-hidden border border-[var(--border)] bg-[#09090B]">
+        <iframe
+          src={embedUrl}
+          title={media.title}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+          loading="eager"
+          onLoad={() => setLoaded(true)}
+          className="block h-full w-full border-0 transition-opacity duration-300"
+          style={{ opacity: loaded ? 1 : 0 }}
+        />
+
+        {/* Minimal monochrome loading placeholder above iframe until ready */}
+        <div
+          aria-hidden={loaded}
+          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#09090B] transition-opacity duration-300"
+          style={{ opacity: loaded ? 0 : 1 }}
+        >
+          <span className="font-mono animate-pulse text-[11px] tracking-[0.08em] text-[#8E8E93] uppercase">
+            Loading preview...
+          </span>
+        </div>
+      </div>
+
+      {/* Borderless horizontal caption + magnetic external Watch link */}
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <p className="m-0 max-w-[36ch] text-xs leading-[1.55] text-[var(--ink-secondary)]">
+          {media.caption}
+        </p>
+
+        <Magnetic reducedMotion={reducedMotion} maxOffset={4}>
+          <a
+            href={media.watchUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="editorial-link pressable inline-flex shrink-0 items-center gap-1 py-0.5 text-xs font-medium text-[var(--ink)] no-underline"
+          >
+            <span>Watch on YouTube</span>
+            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+          </a>
+        </Magnetic>
+      </div>
+    </div>
+  );
+}
 
 const DRAWER_EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
 const EXIT_EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
@@ -21,26 +83,33 @@ export function ProjectDrawer({
   onSelectProject,
   reducedMotion,
 }: ProjectDrawerProps) {
-  const { lockScroll, unlockScroll } = useSmoothScroll();
+  const { acquireScrollLock, releaseScrollLock } = useSmoothScroll();
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
 
   const dragRef = useRef({ active: false, startX: 0, startTime: 0, deltaX: 0 });
 
   const isOpen = Boolean(project);
 
   useEffect(() => {
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+  }, [project?.id]);
+
+  useEffect(() => {
     if (!isOpen) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    lockScroll();
+    acquireScrollLock('project-drawer');
     requestAnimationFrame(() => closeBtnRef.current?.focus());
 
     return () => {
-      unlockScroll();
-      previousFocusRef.current?.focus?.();
+      releaseScrollLock('project-drawer');
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [isOpen, lockScroll, unlockScroll]);
+  }, [acquireScrollLock, isOpen, releaseScrollLock]);
 
   useEffect(() => {
     if (!project) return;
@@ -93,7 +162,10 @@ export function ProjectDrawer({
       panelRef.current.style.transition = 'transform 260ms cubic-bezier(0.23, 1, 0.32, 1)';
       panelRef.current.style.transform = 'translate3d(0px, 0, 0)';
       window.setTimeout(() => {
-        if (panelRef.current) panelRef.current.style.transition = '';
+        if (panelRef.current) {
+          panelRef.current.style.transition = '';
+          panelRef.current.style.transform = '';
+        }
       }, 270);
     }
   };
@@ -121,21 +193,13 @@ export function ProjectDrawer({
           <motion.div
             key="drawer-panel"
             ref={panelRef}
-            initial={
-              reducedMotion
-                ? { opacity: 0 }
-                : { transform: 'translateX(100%)', opacity: 1 }
-            }
-            animate={
-              reducedMotion
-                ? { opacity: 1 }
-                : { transform: 'translateX(0%)', opacity: 1 }
-            }
+            initial={reducedMotion ? { opacity: 0 } : { x: '100%', opacity: 1 }}
+            animate={reducedMotion ? { opacity: 1 } : { x: 0, opacity: 1 }}
             exit={
               reducedMotion
                 ? { opacity: 0 }
                 : {
-                    transform: 'translateX(100%)',
+                    x: '100%',
                     opacity: 1,
                     transition: { duration: 0.26, ease: EXIT_EASE },
                   }
@@ -144,7 +208,7 @@ export function ProjectDrawer({
               duration: reducedMotion ? 0.18 : 0.44,
               ease: DRAWER_EASE,
             }}
-            className="relative z-10 flex h-full w-full max-w-[600px] flex-col border-l border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--ink)]"
+            className="relative z-10 isolate flex h-full w-full max-w-[600px] flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--ink)]"
           >
             {/* Sticky Drawer Top Bar (frameless circular close button) */}
             <div
@@ -152,7 +216,8 @@ export function ProjectDrawer({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              className="flex shrink-0 touch-pan-y items-center justify-between border-b border-[var(--border)] px-5 py-3.5 sm:px-7"
+              style={{ transform: 'translateZ(0)' }}
+              className="relative z-20 flex shrink-0 touch-pan-y items-center justify-between border-b border-[var(--border)] bg-[var(--bg-elevated)] px-5 py-3.5 sm:px-7"
             >
               <div className="flex items-center gap-2.5 text-xs font-medium text-[var(--ink-secondary)]">
                 <span>Project {project.index}</span>
@@ -174,10 +239,12 @@ export function ProjectDrawer({
 
             {/* Scrollable Case Study Content */}
             <div
+              ref={scrollBodyRef}
               data-lenis-prevent
               data-lenis-prevent-wheel
               data-lenis-prevent-touch
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-7 sm:px-7"
+              style={{ clipPath: 'inset(0)', contain: 'layout paint' }}
+              className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-7 sm:px-7"
             >
               <p className="font-tech m-0 mb-2 text-[var(--ink-secondary)]">{project.category}</p>
               <h3
@@ -191,7 +258,15 @@ export function ProjectDrawer({
               </p>
 
               <div className="mt-6">
-                <ProjectPreviewPlate plateType={project.plateType} />
+                {project.media?.type === 'youtube' ? (
+                  <DrawerYouTubeMedia
+                    key={project.id}
+                    media={project.media}
+                    reducedMotion={reducedMotion}
+                  />
+                ) : (
+                  <ProjectPreviewPlate plateType={project.plateType} />
+                )}
               </div>
 
               <p className="mt-6 text-[0.98rem] leading-[1.65] text-[var(--ink)]">
@@ -264,7 +339,10 @@ export function ProjectDrawer({
 
             {/* Bottom Prev / Next Case Study Switcher */}
             {prevProject && nextProject && (
-              <div className="grid shrink-0 grid-cols-2 border-t border-[var(--border)] bg-[var(--bg)]">
+              <div
+                style={{ transform: 'translateZ(0)' }}
+                className="relative z-20 grid shrink-0 grid-cols-2 border-t border-[var(--border)] bg-[var(--bg)]"
+              >
                 <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}

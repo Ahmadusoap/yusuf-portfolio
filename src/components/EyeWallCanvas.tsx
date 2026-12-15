@@ -33,6 +33,7 @@ interface EyeSpec {
 interface EyeWallCanvasProps {
   theme: Theme;
   reducedMotion: boolean;
+  routeKey?: string;
 }
 
 function mulberry32(seed: number) {
@@ -690,7 +691,7 @@ function drawSketchedEye(
   ctx.restore();
 }
 
-export function EyeWallCanvas({ theme, reducedMotion }: EyeWallCanvasProps) {
+export function EyeWallCanvas({ theme, reducedMotion, routeKey = 'home' }: EyeWallCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef<Theme>(theme);
   const reducedRef = useRef<boolean>(reducedMotion);
@@ -1075,13 +1076,13 @@ export function EyeWallCanvas({ theme, reducedMotion }: EyeWallCanvasProps) {
       window.removeEventListener('touchend', onPressEnd);
       window.removeEventListener('resize', scheduleRebuild);
     };
-  }, [theme, reducedMotion]);
+  }, [theme, reducedMotion, routeKey]);
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-[1] select-none"
+      className="pointer-events-none fixed inset-0 z-0 select-none"
     />
   );
 }

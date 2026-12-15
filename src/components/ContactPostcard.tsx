@@ -461,7 +461,7 @@ function SignaturePad({
 }
 
 export function ContactPostcard({ open, onClose, theme, reducedMotion }: ContactPostcardProps) {
-  const { lockScroll, unlockScroll } = useSmoothScroll();
+  const { acquireScrollLock, releaseScrollLock } = useSmoothScroll();
   const backBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -491,14 +491,14 @@ export function ContactPostcard({ open, onClose, theme, reducedMotion }: Contact
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    lockScroll();
+    acquireScrollLock('contact-postcard');
     requestAnimationFrame(() => backBtnRef.current?.focus());
 
     return () => {
-      unlockScroll();
-      previousFocusRef.current?.focus?.();
+      releaseScrollLock('contact-postcard');
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [lockScroll, open, unlockScroll]);
+  }, [acquireScrollLock, open, releaseScrollLock]);
 
   useEffect(() => {
     if (!open) return;

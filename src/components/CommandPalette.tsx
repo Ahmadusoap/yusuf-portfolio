@@ -45,7 +45,7 @@ export function CommandPalette({
   onCopyEmail,
   emailCopied,
 }: CommandPaletteProps) {
-  const { scrollTo, lockScroll, unlockScroll } = useSmoothScroll();
+  const { scrollTo, acquireScrollLock, releaseScrollLock } = useSmoothScroll();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -212,14 +212,14 @@ export function CommandPalette({
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     setQuery('');
-    lockScroll();
+    acquireScrollLock('command-palette');
     requestAnimationFrame(() => inputRef.current?.focus());
 
     return () => {
-      unlockScroll();
-      previousFocusRef.current?.focus?.();
+      releaseScrollLock('command-palette');
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [lockScroll, open, unlockScroll]);
+  }, [acquireScrollLock, open, releaseScrollLock]);
 
   useEffect(() => {
     if (!open) return;

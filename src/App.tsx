@@ -8,24 +8,72 @@ import { EditorialTicker } from './components/EditorialTicker';
 import { ExperienceSection } from './components/ExperienceSection';
 import { EyeWallCanvas } from './components/EyeWallCanvas';
 import { HeroSection } from './components/HeroSection';
+import { NotFoundView } from './components/NotFoundView';
+import { OpeningCurtain } from './components/OpeningCurtain';
 import { ProjectDrawer } from './components/ProjectDrawer';
 import { ProjectedSkillsCanvas } from './components/ProjectedSkillsCanvas';
 import { ScrollScrubBio } from './components/ScrollScrubBio';
-import { SmoothScrollProvider } from './components/SmoothScrollProvider';
+import { SmoothScrollProvider, useSmoothScroll } from './components/SmoothScrollProvider';
 import { TelemetryBar } from './components/TelemetryBar';
 import { WorkIndex } from './components/WorkIndex';
 import { IDENTITY, type ProjectItem } from './data/portfolio';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { useTheme } from './hooks/useTheme';
 
-export function App() {
+const HOME_TITLE = 'Ahmad Yusuf Fardeen — Software Developer';
+const NOT_FOUND_TITLE = 'Nothing here — Ahmad Yusuf Fardeen';
+
+function normalizePathname(raw: string): string {
+  const trimmed = raw.replace(/\/+$/, '');
+  return trimmed === '' ? '/' : trimmed;
+}
+
+interface PortfolioShellProps {
+  reducedMotion: boolean;
+}
+
+function PortfolioShell({ reducedMotion }: PortfolioShellProps) {
   const { theme, toggleTheme } = useTheme();
-  const reducedMotion = useReducedMotion();
+  const { scrollTo } = useSmoothScroll();
+
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window === 'undefined' ? '/' : normalizePathname(window.location.pathname),
+  );
+  const isHome = pathname === '/';
+
+  // Fast opening curtain mounts once on initial load (never replays on 404 -> / return)
+  const [isRevealed, setIsRevealed] = useState(false);
+  const [curtainUnmounted, setCurtainUnmounted] = useState(false);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [postcardOpen, setPostcardOpen] = useState(false);
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
   const [emailCopied, setEmailCopied] = useState(false);
+
+  // Sync pathname with browser back/forward history
+  useEffect(() => {
+    const onPopState = () => {
+      setPathname(normalizePathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Sync document.title for / vs 404
+  useEffect(() => {
+    document.title = isHome ? HOME_TITLE : NOT_FOUND_TITLE;
+  }, [isHome]);
+
+  const handleReturnHome = useCallback(() => {
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    setPathname('/');
+    requestAnimationFrame(() => {
+      scrollTo(0);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
+  }, [scrollTo]);
 
   const handleOpenPostcard = useCallback(() => {
     setPaletteOpen(false);
@@ -62,6 +110,7 @@ export function App() {
   }, [emailCopied]);
 
   useEffect(() => {
+    if (!isHome) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -72,99 +121,135 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [isHome]);
 
   return (
-    <SmoothScrollProvider reducedMotion={reducedMotion}>
+    <>
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
 
-      {/* Custom Monochrome Ink & Feathered Quill Cursor (fine pointer desktop only) */}
+      {/* Custom Monochrome Ink & Feathered Quill Cursor (z-[120] pointer-events-none) */}
       <CustomCursor theme={theme} reducedMotion={reducedMotion} />
 
-      {/* Dense Perimeter Wall of Eyes with Live Cursor Tracking + Mad Red Eyes on Click & Hold */}
-      <EyeWallCanvas theme={theme} reducedMotion={reducedMotion} />
+      {/* Fast Opening Reveal Curtain (z-[110], unmounts completely once lifted) */}
+      {!curtainUnmounted && (
+        <OpeningCurtain
+          reducedMotion={reducedMotion}
+          onRevealStart={() => setIsRevealed(true)}
+          onRevealComplete={() => setCurtainUnmounted(true)}
+        />
+      )}
 
-      {/* Minimal Human Top Bar + Bottom Hairline Scroll Progress */}
-      <TelemetryBar
+      {/* Dense Perimeter Wall of Eyes (z-0, active on both / and 404) */}
+      <EyeWallCanvas
         theme={theme}
-        onToggleTheme={toggleTheme}
-        onOpenPalette={() => {
-          setActiveProject(null);
-          setPostcardOpen(false);
-          setPaletteOpen(true);
-        }}
-        onOpenPostcard={handleOpenPostcard}
         reducedMotion={reducedMotion}
+        routeKey={isHome ? 'home' : '404'}
       />
 
-      {/* Protected Central Editorial Corridor */}
-      <div
-        id="editorial-corridor"
-        className="corridor-surface px-5 sm:px-8 md:max-w-[600px] lg:max-w-[680px] xl:max-w-[780px]"
-      >
-        <main id="main-content">
-          <HeroSection
+      {isHome ? (
+        <>
+          {/* Minimal Human Top Bar + Bottom Hairline Scroll Progress (z-40) */}
+          <TelemetryBar
+            theme={theme}
+            onToggleTheme={toggleTheme}
             onOpenPalette={() => {
               setActiveProject(null);
               setPostcardOpen(false);
               setPaletteOpen(true);
             }}
+            onOpenPostcard={handleOpenPostcard}
             reducedMotion={reducedMotion}
           />
 
-          <ScrollScrubBio reducedMotion={reducedMotion} />
+          {/* Protected Central Editorial Corridor (z-10) */}
+          <div
+            id="editorial-corridor"
+            className="corridor-surface px-5 sm:px-8 md:max-w-[600px] lg:max-w-[680px] xl:max-w-[780px]"
+          >
+            <main id="main-content">
+              <HeroSection
+                onOpenPalette={() => {
+                  setActiveProject(null);
+                  setPostcardOpen(false);
+                  setPaletteOpen(true);
+                }}
+                isRevealed={isRevealed}
+                reducedMotion={reducedMotion}
+              />
 
-          <WorkIndex
+              <ScrollScrubBio reducedMotion={reducedMotion} />
+
+              <WorkIndex
+                onSelectProject={(project) => setActiveProject(project)}
+                reducedMotion={reducedMotion}
+              />
+
+              <EditorialTicker reducedMotion={reducedMotion} />
+
+              <ProjectedSkillsCanvas reducedMotion={reducedMotion} />
+
+              <ExperienceSection reducedMotion={reducedMotion} />
+
+              <CredentialsSection reducedMotion={reducedMotion} />
+            </main>
+
+            <ContactFooter
+              onOpenPostcard={handleOpenPostcard}
+              onCopyEmail={handleCopyEmail}
+              emailCopied={emailCopied}
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          {/* Editorial Slide-Over Case Study Drawer (z-[90]) */}
+          <ProjectDrawer
+            project={activeProject}
+            onClose={() => setActiveProject(null)}
             onSelectProject={(project) => setActiveProject(project)}
             reducedMotion={reducedMotion}
           />
 
-          <EditorialTicker reducedMotion={reducedMotion} />
+          {/* Interactive Theme-Aware Horizontal Studio Postcard Contact View (z-[90]) */}
+          <ContactPostcard
+            open={postcardOpen}
+            onClose={() => setPostcardOpen(false)}
+            theme={theme}
+            reducedMotion={reducedMotion}
+          />
 
-          <ProjectedSkillsCanvas reducedMotion={reducedMotion} />
-
-          <ExperienceSection reducedMotion={reducedMotion} />
-
-          <CredentialsSection reducedMotion={reducedMotion} />
-        </main>
-
-        <ContactFooter
-          onOpenPostcard={handleOpenPostcard}
-          onCopyEmail={handleCopyEmail}
-          emailCopied={emailCopied}
+          {/* Instantaneous ⌘K Quick Jump Menu (z-[90]) */}
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onSelectProject={(project) => setActiveProject(project)}
+            onOpenPostcard={handleOpenPostcard}
+            onCopyEmail={handleCopyEmail}
+            emailCopied={emailCopied}
+          />
+        </>
+      ) : (
+        <NotFoundView
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onReturnHome={handleReturnHome}
+          isRevealed={isRevealed}
           reducedMotion={reducedMotion}
         />
-      </div>
+      )}
+    </>
+  );
+}
 
-      {/* Editorial Slide-Over Case Study Drawer */}
-      <ProjectDrawer
-        project={activeProject}
-        onClose={() => setActiveProject(null)}
-        onSelectProject={(project) => setActiveProject(project)}
-        reducedMotion={reducedMotion}
-      />
+export function App() {
+  const reducedMotion = useReducedMotion();
 
-      {/* Interactive Theme-Aware Horizontal Studio Postcard Contact View */}
-      <ContactPostcard
-        open={postcardOpen}
-        onClose={() => setPostcardOpen(false)}
-        theme={theme}
-        reducedMotion={reducedMotion}
-      />
-
-      {/* Instantaneous ⌘K Quick Jump Menu */}
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onSelectProject={(project) => setActiveProject(project)}
-        onOpenPostcard={handleOpenPostcard}
-        onCopyEmail={handleCopyEmail}
-        emailCopied={emailCopied}
-      />
+  return (
+    <SmoothScrollProvider reducedMotion={reducedMotion}>
+      <PortfolioShell reducedMotion={reducedMotion} />
     </SmoothScrollProvider>
   );
 }

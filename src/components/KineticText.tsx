@@ -76,6 +76,7 @@ interface MaskedWordsProps {
   staggerStep?: number;
   duration?: number;
   immediate?: boolean;
+  ready?: boolean;
   reducedMotion?: boolean;
   className?: string;
   wordClassName?: string;
@@ -90,6 +91,7 @@ export function MaskedWords({
   staggerStep = 0.045,
   duration = 0.76,
   immediate = false,
+  ready = true,
   reducedMotion = false,
   className = '',
   wordClassName = '',
@@ -102,7 +104,7 @@ export function MaskedWords({
         className={`inline ${className}`}
         initial={{ opacity: 0 }}
         {...(immediate
-          ? { animate: { opacity: 1 } }
+          ? { animate: { opacity: ready ? 1 : 0 } }
           : { whileInView: { opacity: 1 }, viewport: { once: true, amount: 0.25 } })}
         transition={{ duration: 0.22, ease: 'easeOut' }}
       >
@@ -116,7 +118,7 @@ export function MaskedWords({
       className={`inline ${className}`}
       initial="hidden"
       {...(immediate
-        ? { animate: 'visible' }
+        ? { animate: ready ? 'visible' : 'hidden' }
         : { whileInView: 'visible', viewport: { once: true, amount: 0.25 } })}
     >
       {words.map((word, idx) => (

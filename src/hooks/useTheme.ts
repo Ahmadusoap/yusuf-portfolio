@@ -12,8 +12,10 @@ export function useTheme() {
     const root = document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');
+      root.style.backgroundColor = '#09090B';
     } else {
       root.classList.remove('dark');
+      root.style.backgroundColor = '#FAFAFA';
     }
     try {
       localStorage.setItem('ayf-theme', theme);
